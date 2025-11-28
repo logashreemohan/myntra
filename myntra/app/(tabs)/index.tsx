@@ -12,72 +12,12 @@ import { Search, ChevronRight } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import axios from "axios";
+import RecentlyViewedCarousel from "@/components/RecentlyViewedCarousel";
+import { useAppTheme } from "@/hooks/useAppTheme";
+import ThemeToggle from "@/components/ThemeToggle";
 
-// const categories = [
-//   {
-//     id: 1,
-//     name: "Men",
-//     image:
-//       "https://images.unsplash.com/photo-1617137968427-85924c800a22?w=500&auto=format&fit=crop",
-//   },
-//   {
-//     id: 2,
-//     name: "Women",
-//     image:
-//       "https://images.unsplash.com/photo-1618244972963-dbad0c4abf18?w=500&auto=format&fit=crop",
-//   },
-//   {
-//     id: 3,
-//     name: "Kids",
-//     image:
-//       "https://images.unsplash.com/photo-1622290291468-a28f7a7dc6a8?w=500&auto=format&fit=crop",
-//   },
-//   {
-//     id: 4,
-//     name: "Beauty",
-//     image:
-//       "https://images.unsplash.com/photo-1596462502278-27bfdc403348?w=500&auto=format&fit=crop",
-//   },
-// ];
-
-// const products = [
-//   {
-//     id: 1,
-//     name: "Casual White T-Shirt",
-//     brand: "Roadster",
-//     price: "₹499",
-//     discount: "60% OFF",
-//     image:
-//       "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=500&auto=format&fit=crop",
-//   },
-//   {
-//     id: 2,
-//     name: "Denim Jacket",
-//     brand: "Levis",
-//     price: "₹2499",
-//     discount: "40% OFF",
-//     image:
-//       "https://images.unsplash.com/photo-1523205771623-e0faa4d2813d?w=500&auto=format&fit=crop",
-//   },
-//   {
-//     id: 3,
-//     name: "Summer Dress",
-//     brand: "ONLY",
-//     price: "₹1299",
-//     discount: "50% OFF",
-//     image:
-//       "https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?w=500&auto=format&fit=crop",
-//   },
-//   {
-//     id: 4,
-//     name: "Classic Sneakers",
-//     brand: "Nike",
-//     price: "₹3499",
-//     discount: "30% OFF",
-//     image:
-//       "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=500&auto=format&fit=crop",
-//   },
-// ];
+// Get API URL from environment variables or use default
+const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://localhost:5000";
 
 const deals = [
   {
@@ -100,6 +40,8 @@ export default function Home() {
   const [product, setproduct] = useState<any>(null);
   const [categories, setcategories] = useState<any>(null);
   const { user } = useAuth();
+  const { theme } = useAppTheme();
+
   const handleProductPress = (productId: number) => {
     if (!user) {
       router.push("/login");
@@ -107,12 +49,13 @@ export default function Home() {
       router.push(`/product/${productId}`);
     }
   };
+  
   useEffect(() => {
     const fetchproduct = async () => {
       try {
         setIsLoading(true);
-        const cat = await axios.get("https://myntra-clone-xj36.onrender.com/category");
-        const product = await axios.get("https://myntra-clone-xj36.onrender.com/product");
+        const cat = await axios.get(`${API_URL}/category`);
+        const product = await axios.get(`${API_URL}/product`);
         setcategories(cat.data);
         setproduct(product.data);
       } catch (error) {
@@ -124,12 +67,22 @@ export default function Home() {
     };
     fetchproduct();
   }, []);
+  
+  // Additional category item to be added
+  const additionalCategory = {
+    id: "additional-category",
+    name: "Summer Dress",
+    image: "https://littleboxindia.com/cdn/shop/files/Summer_Elegant_Solid_Color_Puff_Sleeve_Cinch_Waist_Black_Dress.png?v=1750670340",
+    hasDiscount: true,
+    discountText: "25% OFF"
+  };
+  
   return (
-    <ScrollView style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.logo}>MYNTRA</Text>
+    <ScrollView style={[styles.container, { backgroundColor: theme.background }]}>
+      <View style={[styles.header, { backgroundColor: theme.card, borderBottomColor: theme.border }]}>
+        <Text style={[styles.logo, { color: theme.text }]}>MYNTRA</Text>
         <TouchableOpacity style={styles.searchButton}>
-          <Search size={24} color="#3e3e3e" />
+          <Search size={24} color={theme.text} />
         </TouchableOpacity>
       </View>
 
@@ -140,12 +93,15 @@ export default function Home() {
         style={styles.banner}
       />
 
+      {/* Theme Toggle */}
+      <ThemeToggle style={{ marginTop: 10 }} />
+
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>SHOP BY CATEGORY</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>SHOP BY CATEGORY</Text>
           <TouchableOpacity style={styles.viewAll}>
-            <Text style={styles.viewAllText}>View All</Text>
-            <ChevronRight size={20} color="#ff3f6c" />
+            <Text style={[styles.viewAllText, { color: theme.primary }]}>View All</Text>
+            <ChevronRight size={20} color={theme.primary} />
           </TouchableOpacity>
         </View>
         <ScrollView
@@ -156,28 +112,51 @@ export default function Home() {
           {isLoading ? (
             <ActivityIndicator
               size="large"
-              color="#ff3f6c"
+              color={theme.primary}
               style={styles.loader}
             />
           ) : !categories || categories.length === 0 ? (
-            <Text style={styles.emptyText}>No categories available</Text>
+            <Text style={[styles.emptyText, { color: theme.secondaryText }]}>No categories available</Text>
           ) : (
-            categories.map((category: any) => (
-              <TouchableOpacity key={category._id} style={styles.categoryCard}>
-                <Image
-                  source={{ uri: category.image }}
-                  style={styles.categoryImage}
-                />
-                <Text style={styles.categoryName}>{category.name}</Text>
+            <>
+              {/* Render existing categories */}
+              {categories.map((category: any) => (
+                <TouchableOpacity key={category._id} style={styles.categoryCard}>
+                  <Image
+                    source={{ uri: category.image }}
+                    style={styles.categoryImage}
+                  />
+                  <Text style={[styles.categoryName, { color: theme.text }]}>{category.name}</Text>
+                </TouchableOpacity>
+              ))}
+              
+              {/* Render additional category with discount */}
+              <TouchableOpacity style={styles.categoryCard}>
+                <View style={styles.categoryImageContainer}>
+                  <Image
+                    source={{ uri: additionalCategory.image }}
+                    style={styles.categoryImage}
+                    onError={(error) => console.log("Image load error:", error.nativeEvent.error)}
+                  />
+                  {additionalCategory.hasDiscount && (
+                    <View style={styles.discountBadge}>
+                      <Text style={styles.discountText}>{additionalCategory.discountText}</Text>
+                    </View>
+                  )}
+                </View>
+                <Text style={[styles.categoryName, { color: theme.text }]}>{additionalCategory.name}</Text>
               </TouchableOpacity>
-            ))
+            </>
           )}
         </ScrollView>
       </View>
 
+      {/* Recently Viewed Section */}
+      <RecentlyViewedCarousel />
+
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>DEALS OF THE DAY</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>DEALS OF THE DAY</Text>
         </View>
         <ScrollView
           horizontal
@@ -197,23 +176,23 @@ export default function Home() {
 
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>TRENDING NOW</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>TRENDING NOW</Text>
         </View>
         <View style={styles.productsGrid}>
           {isLoading ? (
             <ActivityIndicator
               size="large"
-              color="#ff3f6c"
+              color={theme.primary}
               style={styles.loader}
             />
           ) : !product || product.length === 0 ? (
-            <Text style={styles.emptyText}>No Product available</Text>
+            <Text style={[styles.emptyText, { color: theme.secondaryText }]}>No Product available</Text>
           ) : ( 
             <View style={styles.productsGrid}>
               {product.map((product: any) => (
                 <TouchableOpacity
                   key={product._id}
-                  style={styles.productCard}
+                  style={[styles.productCard, { backgroundColor: theme.card }]}
                   onPress={() => handleProductPress(product._id)}
                 >
                   <Image
@@ -223,11 +202,11 @@ export default function Home() {
                     style={styles.productImage}
                   />
                   <View style={styles.productInfo}>
-                    <Text style={styles.brandName}>{product.brand}</Text>
-                    <Text style={styles.productName}>{product.name}</Text>
+                    <Text style={[styles.brandName, { color: theme.secondaryText }]}>{product.brand}</Text>
+                    <Text style={[styles.productName, { color: theme.text }]}>{product.name}</Text>
                     <View style={styles.priceRow}>
-                      <Text style={styles.productPrice}>{product.price}</Text>
-                      <Text style={styles.discount}>{product.discount}</Text>
+                      <Text style={[styles.productPrice, { color: theme.text }]}>{product.price}</Text>
+                      <Text style={[styles.discount, { color: theme.primary }]}>{product.discount}</Text>
                     </View>
                   </View>
                 </TouchableOpacity>
@@ -303,6 +282,11 @@ const styles = StyleSheet.create({
     width: 100,
     marginHorizontal: 8,
   },
+  categoryImageContainer: {
+    position: "relative",
+    width: 100,
+    height: 100,
+  },
   categoryImage: {
     width: 100,
     height: 100,
@@ -313,6 +297,21 @@ const styles = StyleSheet.create({
     marginTop: 8,
     fontSize: 14,
     color: "#3e3e3e",
+  },
+  discountBadge: {
+    position: "absolute",
+    top: 5,
+    right: 5,
+    backgroundColor: "#ff3f6c",
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 10,
+    zIndex: 1,
+  },
+  discountText: {
+    color: "#fff",
+    fontSize: 10,
+    fontWeight: "bold",
   },
   dealsScroll: {
     marginHorizontal: -15,

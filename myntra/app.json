@@ -19,7 +19,10 @@
     },
     "web": {
       "bundler": "metro",
-      "output": "static"
+      "output": "static",
+      "notification": {
+        "vapidPublicKey": "BCd8234RgW3xz34567890BCd8234RgW3xz34567890BCd8234RgW3xz34567890BCd8234RgW3xz34567890B"
+      }
     },
     "plugins": [
       "expo-router",

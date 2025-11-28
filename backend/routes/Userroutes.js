@@ -23,6 +23,7 @@ router.post("/signup", async (req, res) => {
     return res.status(500).json({ message: "Something went wrong" });
   }
 });
+
 router.post("/login", async (req, res) => {
   const { email, password } = req.body;
   try {
@@ -38,4 +39,25 @@ router.post("/login", async (req, res) => {
     return res.status(500).json({ message: "Something went wrong" });
   }
 });
-module.exports=router;
+
+// Add endpoint for saving device tokens
+router.post("/save-token", async (req, res) => {
+  const { userId, token } = req.body;
+  try {
+    const user = await User.findById(userId);
+    if (!user) return res.status(404).json({ message: "User not found" });
+    
+    // Add token if it doesn't already exist
+    if (!user.deviceTokens.includes(token)) {
+      user.deviceTokens.push(token);
+      await user.save();
+    }
+    
+    res.status(200).json({ message: "Token saved successfully" });
+  } catch (error) {
+    console.log(error);
+    return res.status(500).json({ message: "Something went wrong" });
+  }
+});
+
+module.exports = router;

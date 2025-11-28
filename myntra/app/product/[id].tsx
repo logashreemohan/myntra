@@ -1,107 +1,79 @@
-import { useState, useEffect, useRef } from "react";
+import * as React from "react";
 import {
   View,
   Text,
-  Image,
   ScrollView,
-  TouchableOpacity,
   StyleSheet,
   useWindowDimensions,
   ActivityIndicator,
+  TouchableOpacity,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Heart, ShoppingBag } from "lucide-react-native";
-import React from "react";
 import { useAuth } from "@/context/AuthContext";
 import axios from "axios";
+import { addRecentlyViewedProduct, RecentlyViewedProduct } from "@/utils/recentlyViewed";
+import { useAppTheme } from "@/hooks/useAppTheme";
+import ProductImageGallery from "@/components/ProductImageGallery";
+import SizeColorSelector from "@/components/SizeColorSelector";
+import ProductRecommendations from "@/components/ProductRecommendations";
+import { ShoppingBag } from "lucide-react-native";
 
-// Mock product data - in a real app, this would come from an API
-// const products = {
-//   "1": {
-//     id: 1,
-//     name: "Casual White T-Shirt",
-//     brand: "Roadster",
-//     price: 499,
-//     discount: "60% OFF",
-//     description:
-//       "Classic white t-shirt made from premium cotton. Perfect for everyday wear with a comfortable regular fit.",
-//     sizes: ["S", "M", "L", "XL"],
-//     images: [
-//       "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=500&auto=format&fit=crop",
-//       "https://images.unsplash.com/photo-1562157873-818bc0726f68?w=500&auto=format&fit=crop",
-//       "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=500&auto=format&fit=crop",
-//     ],
-//   },
-//   "2": {
-//     id: 2,
-//     name: "Denim Jacket",
-//     brand: "Levis",
-//     price: 2499,
-//     discount: "40% OFF",
-//     description:
-//       "Classic denim jacket with a modern twist. Features premium quality denim and comfortable fit.",
-//     sizes: ["S", "M", "L", "XL"],
-//     images: [
-//       "https://images.unsplash.com/photo-1523205771623-e0faa4d2813d?w=500&auto=format&fit=crop",
-//       "https://images.unsplash.com/photo-1542272604-787c3835535d?w=500&auto=format&fit=crop",
-//       "https://images.unsplash.com/photo-1601933973783-43cf8a7d4c5f?w=500&auto=format&fit=crop",
-//     ],
-//   },
-//   "3": {
-//     id: 3,
-//     name: "Summer Dress",
-//     brand: "ONLY",
-//     price: 1299,
-//     discount: "50% OFF",
-//     description:
-//       "Flowy summer dress perfect for warm weather. Made from lightweight fabric with a flattering cut.",
-//     sizes: ["XS", "S", "M", "L"],
-//     images: [
-//       "https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?w=500&auto=format&fit=crop",
-//       "https://images.unsplash.com/photo-1623609163859-ca93c959b98a?w=500&auto=format&fit=crop",
-//       "https://images.unsplash.com/photo-1595777457583-95e059d581b8?w=500&auto=format&fit=crop",
-//     ],
-//   },
-//   "4": {
-//     id: 4,
-//     name: "Classic Sneakers",
-//     brand: "Nike",
-//     price: 3499,
-//     discount: "30% OFF",
-//     description:
-//       "Versatile sneakers that combine style and comfort. Perfect for both casual wear and light exercise.",
-//     sizes: ["UK6", "UK7", "UK8", "UK9", "UK10"],
-//     images: [
-//       "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=500&auto=format&fit=crop",
-//       "https://images.unsplash.com/photo-1607522370275-f14206abe5d3?w=500&auto=format&fit=crop",
-//       "https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?w=500&auto=format&fit=crop",
-//     ],
-//   },
-// };
+// Get API URL from environment variables or use default
+const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://localhost:5000";
 
 export default function ProductDetails() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const [selectedSize, setSelectedSize] = useState("");
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loading, setLoading] = useState(false);
-  const scrollViewRef = useRef<ScrollView>(null);
-  const autoScrollTimer = useRef<NodeJS.Timeout>();
+  const [selectedSize, setSelectedSize] = React.useState("");
+  const [selectedColor, setSelectedColor] = React.useState("");
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [loading, setLoading] = React.useState(false);
   const { user } = useAuth();
-  const [product, setproduct] = useState<any>(null);
-  const [iswishlist, setiswishlist] = useState(false);
-  useEffect(() => {
-    // Simulate loading time
-
+  const [product, setproduct] = React.useState<any>(null);
+  const [iswishlist, setiswishlist] = React.useState(false);
+  const [recommendedProducts, setRecommendedProducts] = React.useState<any[]>([]);
+  const [youMayAlsoLikeProducts, setYouMayAlsoLikeProducts] = React.useState<any[]>([]);
+  const { theme } = useAppTheme();
+  
+  React.useEffect(() => {
     const fetchproduct = async () => {
       try {
         setIsLoading(true);
-        const product = await axios.get(
-          `https://myntra-clone-xj36.onrender.com/product/${id}`
+        const response = await axios.get(
+          `${API_URL}/product/${id}`
         );
-        setproduct(product.data);
+        setproduct(response.data);
+        
+        // Fetch recommendations
+        await fetchRecommendations(response.data);
+        
+        // Add to recently viewed
+        if (response.data) {
+          const recentlyViewedProduct: RecentlyViewedProduct = {
+            id: response.data._id,
+            name: response.data.name,
+            brand: response.data.brand,
+            price: response.data.price,
+            image: response.data.images[0],
+            viewedAt: Date.now()
+          };
+          
+          addRecentlyViewedProduct(recentlyViewedProduct);
+          
+          // If user is logged in, save to server-side browsing history
+          if (user) {
+            try {
+              await axios.post(`${API_URL}/browsing-history`, {
+                userId: user._id,
+                productId: response.data._id,
+                category: response.data.category || "Unknown"
+              });
+            } catch (error) {
+              console.log("Error saving browsing history:", error);
+            }
+          }
+        }
       } catch (error) {
         console.log(error);
         setIsLoading(false);
@@ -110,39 +82,102 @@ export default function ProductDetails() {
       }
     };
     fetchproduct();
-  }, []);
+  }, [id, user]);
 
-  useEffect(() => {
-    // Start auto-scroll
-    startAutoScroll();
-
-    return () => {
-      if (autoScrollTimer.current) {
-        clearInterval(autoScrollTimer.current);
-      }
-    };
-  }, []);
-
-  const startAutoScroll = () => {
-    autoScrollTimer.current = setInterval(() => {
-      if (product && scrollViewRef.current) {
-        const nextIndex = (currentImageIndex + 1) % product.images.length;
-        scrollViewRef.current.scrollTo({
-          x: nextIndex * width,
-          animated: true,
-        });
-        setCurrentImageIndex(nextIndex);
-      }
-    }, 3000);
+  const fetchRecommendations = async (currentProduct: any) => {
+    try {
+      // Fetch "You May Also Like" recommendations
+      const userIdParam = user ? `?userId=${user._id}` : '';
+      const recommendationsResponse = await axios.get(
+        `${API_URL}/product/${id}/recommendations${userIdParam}`
+      );
+      
+      // Transform the data to match the component's expected format
+      const transformedRecommendations = recommendationsResponse.data.map((product: any) => ({
+        id: product._id,
+        name: product.name,
+        brand: product.brand,
+        price: product.price,
+        discount: product.discount,
+        image: product.images[0],
+        rating: product.rating || 4.5,
+      }));
+      
+      setYouMayAlsoLikeProducts(transformedRecommendations);
+      
+      // Set mock data for other recommendation sections (keeping existing behavior)
+      setRecommendedProducts([
+        {
+          id: "rec1",
+          name: "Similar Cotton T-Shirt",
+          brand: "H&M",
+          price: 899,
+          discount: "10% OFF",
+          image: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=500&auto=format&fit=crop",
+          rating: 4.5,
+        },
+        {
+          id: "rec2",
+          name: "Denim Jacket",
+          brand: "Levis",
+          price: 2999,
+          discount: "25% OFF",
+          image: "https://images.unsplash.com/photo-1523205771623-e0faa4d2813d?w=500&auto=format&fit=crop",
+          rating: 4.3,
+        },
+        {
+          id: "rec3",
+          name: "Summer Dress",
+          brand: "Zara",
+          price: 1899,
+          discount: "24% OFF",
+          image: "https://images.unsplash.com/photo-1502716119720-b23a93e27271?w=500&auto=format&fit=crop",
+          rating: 4.7,
+        },
+      ]);
+    } catch (error) {
+      console.log("Error fetching recommendations:", error);
+      // Fallback to mock data
+      setYouMayAlsoLikeProducts([
+        {
+          id: "rec4",
+          name: "Stylish Hoodie",
+          brand: "Nike",
+          price: 2499,
+          discount: "15% OFF",
+          image: "https://images.unsplash.com/photo-1556905055-8f358a7a7f1f?w=500&auto=format&fit=crop",
+          rating: 4.6,
+        },
+        {
+          id: "rec5",
+          name: "Casual Jeans",
+          brand: "Levis",
+          price: 1999,
+          discount: "20% OFF",
+          image: "https://images.unsplash.com/photo-1502716119720-b23a93e27271?w=500&auto=format&fit=crop",
+          rating: 4.4,
+        },
+        {
+          id: "rec6",
+          name: "Summer Shorts",
+          brand: "H&M",
+          price: 799,
+          discount: "30% OFF",
+          image: "https://images.unsplash.com/photo-1523381210434-271e8be1f52b?w=500&auto=format&fit=crop",
+          rating: 4.2,
+        },
+      ]);
+    }
   };
 
   if (!product) {
     return (
-      <View style={styles.container}>
-        <Text>Product not found</Text>
+      <View style={[styles.container, { backgroundColor: theme.background }]}>
+        <Text style={{ color: theme.text }}>Product not found</Text>
       </View>
     );
   }
+  
   const handleAddwishlist = async () => {
     if (!user) {
       router.push("/login");
@@ -150,7 +185,7 @@ export default function ProductDetails() {
     }
 
     try {
-      await axios.post(`https://myntra-clone-xj36.onrender.com/wishlist`, {
+      await axios.post(`${API_URL}/wishlist`, {
         userId: user._id,
         productId: id,
       });
@@ -160,6 +195,7 @@ export default function ProductDetails() {
       console.log(error);
     }
   };
+  
   const handleAddToBag = async () => {
     if (!user) {
       router.push("/login");
@@ -167,16 +203,17 @@ export default function ProductDetails() {
     }
 
     if (!selectedSize) {
-      // In a real app, show a proper error message
       alert("Please select a size");
       return;
     }
+    
     try {
       setLoading(true);
-      await axios.post(`https://myntra-clone-xj36.onrender.com/bag`, {
+      await axios.post(`${API_URL}/bag`, {
         userId: user._id,
         productId: id,
         size: selectedSize,
+        color: selectedColor,
         quantity: 1,
       });
       router.push("/bag");
@@ -185,123 +222,109 @@ export default function ProductDetails() {
     } finally {
       setLoading(false);
     }
-    // In a real app, this would add the item to the cart in your state management solution
-  };
-
-  const handleScroll = (event: any) => {
-    const contentOffset = event.nativeEvent.contentOffset;
-    const imageIndex = Math.round(contentOffset.x / width);
-    setCurrentImageIndex(imageIndex);
-
-    // Reset auto-scroll timer when user manually scrolls
-    if (autoScrollTimer.current) {
-      clearInterval(autoScrollTimer.current);
-      startAutoScroll();
-    }
   };
 
   if (isLoading) {
     return (
-      <View style={styles.loaderContainer}>
-        <ActivityIndicator size="large" color="#ff3f6c" />
+      <View style={[styles.loaderContainer, { backgroundColor: theme.background }]}>
+        <ActivityIndicator size="large" color={theme.primary} />
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
       <ScrollView>
-        <View style={styles.carouselContainer}>
-          <ScrollView
-            ref={scrollViewRef}
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            onScroll={handleScroll}
-            scrollEventThrottle={16}
-          >
-            {product.images.map((image: any, index: any) => (
-              <Image
-                key={index}
-                source={{ uri: image }}
-                style={[styles.productImage, { width }]}
-                resizeMode="cover"
-              />
-            ))}
-          </ScrollView>
-          <View style={styles.pagination}>
-            {product.images.map((_: any, index: any) => (
-              <View
-                key={index}
-                style={[
-                  styles.paginationDot,
-                  currentImageIndex === index && styles.paginationDotActive,
-                ]}
-              />
-            ))}
-          </View>
-        </View>
-
-        <View style={styles.content}>
+        <ProductImageGallery
+          images={product.images}
+          isWishlisted={iswishlist}
+          onWishlistPress={handleAddwishlist}
+        />
+        
+        <View style={[styles.content, { backgroundColor: theme.card }]}>
           <View style={styles.header}>
             <View>
-              <Text style={styles.brand}>{product.brand}</Text>
-              <Text style={styles.name}>{product.name}</Text>
+              <Text style={[styles.brand, { color: theme.secondaryText }]}>{product.brand}</Text>
+              <Text style={[styles.name, { color: theme.text }]}>{product.name}</Text>
             </View>
-            <TouchableOpacity
-              style={styles.wishlistButton}
-              onPress={handleAddwishlist}
-            >
-              <Heart
-                size={24}
-                color={iswishlist ? "#ff3f6c" : "#ccc"}
-                fill={iswishlist ? "#ff3f6c" : "none"}
-              />
-            </TouchableOpacity>
           </View>
 
           <View style={styles.priceContainer}>
-            <Text style={styles.price}>₹{product.price}</Text>
-            <Text style={styles.discount}>{product.discount}</Text>
+            <Text style={[styles.price, { color: theme.text }]}>₹{product.price}</Text>
+            <Text style={[styles.discount, { color: theme.primary }]}>{product.discount}</Text>
           </View>
 
-          <Text style={styles.description}>{product.description}</Text>
+          <Text style={[styles.description, { color: theme.text }]}>{product.description}</Text>
 
-          <View style={styles.sizeSection}>
-            <Text style={styles.sizeTitle}>Select Size</Text>
-            <View style={styles.sizeGrid}>
-              {product.sizes.map((size: any) => (
-                <TouchableOpacity
-                  key={size}
-                  style={[
-                    styles.sizeButton,
-                    selectedSize === size && styles.selectedSize,
-                  ]}
-                  onPress={() => setSelectedSize(size)}
-                >
-                  <Text
-                    style={[
-                      styles.sizeText,
-                      selectedSize === size && styles.selectedSizeText,
-                    ]}
-                  >
-                    {size}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
+          <SizeColorSelector
+            sizes={product.sizes}
+            colors={product.colors}
+            selectedSize={selectedSize}
+            selectedColor={selectedColor}
+            onSizeSelect={setSelectedSize}
+            onColorSelect={setSelectedColor}
+          />
+        </View>
+        
+        {/* Product Details */}
+        <View style={[styles.section, { backgroundColor: theme.card }]}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Product Details</Text>
+          <Text style={[styles.detailText, { color: theme.text }]}>
+            Material: {product.material || "Cotton blend"}
+          </Text>
+          <Text style={[styles.detailText, { color: theme.text }]}>
+            Wash Care: {product.washCare || "Machine wash cold"}
+          </Text>
+          <Text style={[styles.detailText, { color: theme.text }]}>
+            Pattern: {product.pattern || "Solid"}
+          </Text>
+          <Text style={[styles.detailText, { color: theme.text }]}>
+            Fit: {product.fit || "Regular fit"}
+          </Text>
+        </View>
+        
+        {/* Ratings and Reviews */}
+        <View style={[styles.section, { backgroundColor: theme.card }]}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Ratings & Reviews</Text>
+          <View style={styles.ratingRow}>
+            <Text style={[styles.rating, { color: theme.text }]}>{product.rating || 4.5}</Text>
+            <Text style={[styles.reviewsCount, { color: theme.secondaryText }]}>
+              ({product.reviews || 120} reviews)
+            </Text>
           </View>
         </View>
+        
+        {/* "You May Also Like" Recommendations */}
+        {youMayAlsoLikeProducts.length > 0 && (
+          <ProductRecommendations
+            title="You May Also Like"
+            products={youMayAlsoLikeProducts}
+            onProductPress={(productId) => router.push(`/product/${productId}`)}
+          />
+        )}
+        
+        {/* Similar Products */}
+        <ProductRecommendations
+          title="Similar Products"
+          products={recommendedProducts}
+          onProductPress={(productId) => router.push(`/product/${productId}`)}
+        />
+        
+        <ProductRecommendations
+          title="Frequently Bought Together"
+          products={recommendedProducts.slice(0, 3)}
+          onProductPress={(productId) => router.push(`/product/${productId}`)}
+        />
       </ScrollView>
 
-      <View style={styles.footer}>
+      <View style={[styles.footer, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
         <TouchableOpacity
-          style={styles.addToBagButton}
+          style={[styles.addToBagButton, { backgroundColor: theme.primary }]}
           onPress={handleAddToBag}
           disabled={loading}
         >
           {loading ? (
-            <ActivityIndicator size="small" color="#ff3f6c" />
+            <ActivityIndicator size="small" color="#ffffff" />
           ) : (
             <>
               <ShoppingBag size={20} color="#fff" />
@@ -325,35 +348,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: "#fff",
   },
-  carouselContainer: {
-    position: "relative",
-  },
-  productImage: {
-    height: 400,
-  },
-  pagination: {
-    position: "absolute",
-    bottom: 16,
-    flexDirection: "row",
-    width: "100%",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  paginationDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "rgba(255, 255, 255, 0.5)",
-    marginHorizontal: 4,
-  },
-  paginationDotActive: {
-    backgroundColor: "#fff",
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
   content: {
     padding: 20,
+    backgroundColor: '#ffffff',
   },
   header: {
     flexDirection: "row",
@@ -370,9 +367,6 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     color: "#3e3e3e",
     marginBottom: 10,
-  },
-  wishlistButton: {
-    padding: 10,
   },
   priceContainer: {
     flexDirection: "row",
@@ -395,58 +389,56 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     marginBottom: 20,
   },
-  sizeSection: {
-    marginBottom: 20,
-  },
-  sizeTitle: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#3e3e3e",
+  section: {
+    padding: 20,
+    backgroundColor: "#ffffff",
     marginBottom: 10,
   },
-  sizeGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: "bold",
+    color: "#3e3e3e",
+    marginBottom: 15,
   },
-  sizeButton: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    borderWidth: 1,
-    borderColor: "#ddd",
-    justifyContent: "center",
+  detailText: {
+    fontSize: 16,
+    color: "#666",
+    marginBottom: 10,
+  },
+  ratingRow: {
+    flexDirection: "row",
     alignItems: "center",
   },
-  selectedSize: {
-    borderColor: "#ff3f6c",
-    backgroundColor: "#fff4f4",
-  },
-  sizeText: {
-    fontSize: 16,
+  rating: {
+    fontSize: 18,
+    fontWeight: "bold",
     color: "#3e3e3e",
+    marginRight: 10,
   },
-  selectedSizeText: {
-    color: "#ff3f6c",
+  reviewsCount: {
+    fontSize: 16,
+    color: "#666",
   },
   footer: {
+    flexDirection: "row",
     padding: 15,
     backgroundColor: "#fff",
     borderTopWidth: 1,
     borderTopColor: "#f0f0f0",
   },
   addToBagButton: {
-    backgroundColor: "#ff3f6c",
+    flex: 1,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
+    backgroundColor: "#ff3f6c",
     padding: 15,
-    borderRadius: 10,
-    gap: 10,
+    borderRadius: 8,
   },
   addToBagText: {
     color: "#fff",
     fontSize: 16,
     fontWeight: "bold",
+    marginLeft: 10,
   },
 });

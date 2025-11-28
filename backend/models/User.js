@@ -16,6 +16,10 @@ const UserSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    // Add device tokens field for push notifications
+    deviceTokens: [{
+      type: String,
+    }],
   },
   { timestamps: true }
 );

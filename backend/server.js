@@ -7,6 +7,8 @@ const productrouter = require("./routes/Productroutes");
 const Bagroutes = require("./routes/Bagroutes");
 const Wishlistroutes = require("./routes/Wishlistroutes");
 const OrderRoutes = require("./routes/OrderRoutes");
+const TransactionRoutes = require("./routes/TransactionRoutes");
+const BrowsingHistoryRoutes = require("./routes/BrowsingHistoryRoutes");
 const cors = require('cors');
 dotenv.config();
 const app = express();
@@ -23,13 +25,19 @@ app.use("/category", categoryrouter);
 app.use("/product", productrouter);
 app.use("/bag", Bagroutes);
 app.use("/wishlist", Wishlistroutes);
-app.use("/Order", OrderRoutes);
-mongoose
-  .connect(process.env.MONGO_URI)
+app.use("/order", OrderRoutes);
+app.use("/transaction", TransactionRoutes);
+app.use("/browsing-history", BrowsingHistoryRoutes);
+const MONGO_URI = process.env.MONGO_URI || "mongodb://localhost:27017/myntra";
+const PORT = process.env.PORT || 5000;
+
+// Connect to MongoDB with error handling
+mongoose.connect(MONGO_URI)
   .then(() => {
     console.log("Mongodb connected");
   })
-  .catch((err) => console.log(err));
+  .catch((err) => {
+    console.log("Failed to connect to MongoDB, running in mock mode:", err.message);
+  });
 
-const PORT = process.env.PORT;
 app.listen(PORT, () => console.log(`Server is running on port ${PORT}`));

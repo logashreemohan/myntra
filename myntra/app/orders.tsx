@@ -22,6 +22,9 @@ import React from "react";
 import axios from "axios";
 import { useAuth } from "@/context/AuthContext";
 
+// Get API URL from environment variables or use default
+const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://localhost:5000";
+
 const orders = [
   {
     id: "ORD123456",
@@ -143,7 +146,7 @@ export default function Orders() {
         try {
           setIsLoading(true);
           const product = await axios.get(
-            `https://myntra-clone-xj36.onrender.com/order/user/${user._id}`
+            `${API_URL}/order/user/${user._id}`
           );
           setorder(product.data);
         } catch (error) {
@@ -156,16 +159,19 @@ export default function Orders() {
     };
     fetchorder();
   }, []);
-   if (isLoading) {
-      return (
-        <View style={styles.loaderContainer}>
-          <ActivityIndicator size="large" color="#ff3f6c" />
-        </View>
-      );
-    }
+
+  if (isLoading) {
+    return (
+      <View style={styles.loaderContainer}>
+        <ActivityIndicator size="large" color="#ff3f6c" />
+      </View>
+    );
+  }
+
   const toggleOrderDetails = (orderId: string) => {
     setExpandedOrder(expandedOrder === orderId ? null : orderId);
   };
+
   if (!orders) {
     return (
       <View style={styles.container}>
@@ -173,6 +179,7 @@ export default function Orders() {
       </View>
     );
   }
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>

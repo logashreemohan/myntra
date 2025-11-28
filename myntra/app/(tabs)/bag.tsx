@@ -8,62 +8,163 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { ShoppingBag, Minus, Plus, Trash2 } from "lucide-react-native";
-import React, { useEffect, useState } from "react";
+import { ShoppingBag, ChevronDown, ChevronRight } from "lucide-react-native";
+import * as React from "react";
 import { useAuth } from "@/context/AuthContext";
 import axios from "axios";
+import CartItem from "@/components/CartItem";
+import { updateCartActivity } from "@/services/cartService";
 
-const bagItems = [
-  {
-    id: 1,
-    name: "White Cotton T-Shirt",
-    brand: "H&M",
-    size: "L",
-    price: 799,
-    quantity: 1,
-    image:
-      "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=500&auto=format&fit=crop",
-  },
-  {
-    id: 2,
-    name: "Blue Denim Jacket",
-    brand: "Levis",
-    size: "M",
-    price: 2999,
-    quantity: 1,
-    image:
-      "https://images.unsplash.com/photo-1523205771623-e0faa4d2813d?w=500&auto=format&fit=crop",
-  },
-];
+// Get API URL from environment variables or use default
+const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://localhost:5000";
 
 export default function Bag() {
   const router = useRouter();
 
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = React.useState(false);
   const { user } = useAuth();
-  const [bag, setbag] = useState<any>(null);
-  useEffect(() => {
-    // Simulate loading time
+  const [bag, setbag] = React.useState<any>(null);
+  const [savedItems, setSavedItems] = React.useState<any>(null);
+  const [quantities, setQuantities] = React.useState<Record<string, number>>({});
+  const [showSavedItems, setShowSavedItems] = React.useState(true);
+  
+  // Mock item for the new product
+  const mockItem = {
+    _id: "mock-item-1",
+    productId: {
+      _id: "mock-product-1",
+      name: "Hauteque Dress",
+      brand: "Hauteque",
+      price: 2199,
+      images: ["https://www.hauteque.in/cdn/shop/files/PDP_0594.jpg?v=1702131187"]
+    },
+    size: "M",
+    quantity: 1,
+    savedForLater: false
+  };
 
-    
+  React.useEffect(() => {
     fetchproduct();
+    
+    // Update cart activity when user visits the cart
+    if (user) {
+      updateCartActivity(user._id);
+    }
   }, [user]);
+  
   const fetchproduct = async () => {
     if (user) {
       try {
         setIsLoading(true);
-        const bag = await axios.get(
-          `https://myntra-clone-xj36.onrender.com/bag/${user._id}`
+        
+        // Fetch active cart items
+        const bagResponse = await axios.get(
+          `${API_URL}/bag/${user._id}/active`
         );
-        setbag(bag.data);
+        
+        // Add mock item to the bag
+        const bagWithMockItem = [...bagResponse.data, mockItem];
+        setbag(bagWithMockItem);
+        
+        // Fetch saved for later items
+        const savedResponse = await axios.get(
+          `${API_URL}/bag/${user._id}/saved-for-later`
+        );
+        setSavedItems(savedResponse.data);
+        
+        // Initialize quantities
+        const initialQuantities: Record<string, number> = {};
+        [...bagWithMockItem, ...savedResponse.data].forEach((item: any) => {
+          initialQuantities[item._id] = item.quantity || 1;
+        });
+        setQuantities(initialQuantities);
       } catch (error) {
         console.log(error);
+        // If there's an error, still show the mock item
+        setbag([mockItem]);
+        setSavedItems([]);
+        setQuantities({ "mock-item-1": 1 });
         setIsLoading(false);
       } finally {
         setIsLoading(false);
       }
     }
   };
+  
+  const handleQuantityChange = async (itemId: string, newQuantity: number) => {
+    // Handle mock item quantity change
+    if (itemId === "mock-item-1") {
+      setQuantities(prev => ({ ...prev, [itemId]: newQuantity }));
+      return;
+    }
+    
+    setQuantities(prev => ({ ...prev, [itemId]: newQuantity }));
+    
+    try {
+      await axios.put(`${API_URL}/bag/${itemId}`, {
+        quantity: newQuantity
+      });
+      
+      // Update cart activity when user modifies cart
+      if (user) {
+        updateCartActivity(user._id);
+      }
+      
+      fetchproduct(); // Refresh the data
+    } catch (error) {
+      console.log(error);
+    }
+  };
+  
+  const handleRemoveItem = async (itemId: string) => {
+    // Handle mock item removal
+    if (itemId === "mock-item-1") {
+      setbag(prev => prev?.filter(item => item._id !== itemId) || null);
+      return;
+    }
+    
+    try {
+      await axios.delete(`${API_URL}/bag/${itemId}`);
+      
+      // Update cart activity when user modifies cart
+      if (user) {
+        updateCartActivity(user._id);
+      }
+      
+      fetchproduct();
+    } catch (error) {
+      console.log(error);
+    }
+  };
+  
+  const handleSaveForLater = async (itemId: string, saved: boolean) => {
+    // Handle mock item save for later
+    if (itemId === "mock-item-1") {
+      // For mock items, we just simulate the action
+      return;
+    }
+    
+    try {
+      await axios.put(`${API_URL}/bag/${itemId}/saved-for-later`, {
+        savedForLater: saved
+      });
+      
+      // Update cart activity when user modifies cart
+      if (user) {
+        updateCartActivity(user._id);
+      }
+      
+      fetchproduct(); // Refresh the data
+    } catch (error) {
+      console.log(error);
+    }
+  };
+  
+  const handlePayNow = () => {
+    // Navigate to checkout or payment page
+    router.push("/checkout");
+  };
+
   if (!user) {
     return (
       <View style={styles.container}>
@@ -83,6 +184,7 @@ export default function Bag() {
       </View>
     );
   }
+  
   if (isLoading) {
     return (
       <View style={styles.loaderContainer}>
@@ -90,19 +192,13 @@ export default function Bag() {
       </View>
     );
   }
+  
+  // Calculate total for active items only (not saved for later)
   const total = bag?.reduce(
-    (sum: any, item: any) => sum + item.productId.price * item.quantity,
+    (sum: any, item: any) => sum + item.productId.price * (quantities[item._id] || item.quantity || 1),
     0
   );
-  const handledelete=async(itemid:any)=>{
-    try {
-      await axios.delete(`https://myntra-clone-xj36.onrender.com/bag/${itemid}`)
-      fetchproduct();
-    } catch (error) {
-      console.log(error)
-    }
-   
-  }
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
@@ -110,47 +206,82 @@ export default function Bag() {
       </View>
 
       <ScrollView style={styles.content}>
-        {bag?.map((item: any) => (
-          <View key={item._id} style={styles.bagItem}>
-            <Image
-              source={{ uri: item.productId.images[0] }}
-              style={styles.itemImage}
+        {/* Active Cart Items */ }
+        <Text style={styles.sectionTitle}>My Cart ({bag?.length || 0} items)</Text>
+        {bag && bag.length > 0 ? (
+          bag.map((item: any) => (
+            <CartItem
+              key={item._id}
+              id={item._id}
+              name={item.productId.name}
+              brand={item.productId.brand}
+              size={item.size}
+              color={item.color}
+              price={item.productId.price}
+              quantity={quantities[item._id] || item.quantity || 1}
+              image={item.productId.images[0]}
+              onQuantityChange={handleQuantityChange}
+              onRemove={handleRemoveItem}
+              onSaveForLater={handleSaveForLater}
             />
-            <View style={styles.itemInfo}>
-              <Text style={styles.brandName}>{item.productId.brand}</Text>
-              <Text style={styles.itemName}>{item.productId.name}</Text>
-              <Text style={styles.itemSize}>Size: {item.size}</Text>
-              <Text style={styles.itemPrice}>₹{item.productId.price}</Text>
-
-              <View style={styles.quantityContainer}>
-                <TouchableOpacity style={styles.quantityButton}>
-                  <Minus size={20} color="#3e3e3e" />
-                </TouchableOpacity>
-                <Text style={styles.quantity}>{item.quantity}</Text>
-                <TouchableOpacity style={styles.quantityButton}>
-                  <Plus size={20} color="#3e3e3e" />
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.removeButton} onPress={()=>handledelete(item._id)}>
-                  <Trash2 size={20} color="#ff3f6c" />
-                </TouchableOpacity>
-              </View>
-            </View>
+          ))
+        ) : (
+          <View style={styles.emptySection}>
+            <Text style={styles.emptyText}>Your cart is empty</Text>
           </View>
-        ))}
-      </ScrollView>
+        )}
 
-      <View style={styles.footer}>
-        <View style={styles.totalContainer}>
-          <Text style={styles.totalLabel}>Total Amount</Text>
-          <Text style={styles.totalAmount}>₹{total}</Text>
+        {/* Saved for Later Items */ }
+        {savedItems && savedItems.length > 0 && (
+          <View style={styles.savedSection}>
+            <TouchableOpacity 
+              style={styles.savedHeader}
+              onPress={() => setShowSavedItems(!showSavedItems)}
+            >
+              <Text style={styles.sectionTitle}>Saved for later ({savedItems.length} items)</Text>
+              {showSavedItems ? (
+                <ChevronDown size={20} color="#3e3e3e" />
+              ) : (
+                <ChevronRight size={20} color="#3e3e3e" />
+              )}
+            </TouchableOpacity>
+            
+            {showSavedItems && savedItems.map((item: any) => (
+              <CartItem
+                key={item._id}
+                id={item._id}
+                name={item.productId.name}
+                brand={item.productId.brand}
+                size={item.size}
+                color={item.color}
+                price={item.productId.price}
+                quantity={quantities[item._id] || item.quantity || 1}
+                image={item.productId.images[0]}
+                savedForLater={true}
+                onQuantityChange={handleQuantityChange}
+                onRemove={handleRemoveItem}
+                onSaveForLater={handleSaveForLater}
+              />
+            ))}
+          </View>
+        )}
+      </ScrollView>
+      
+      {/* Checkout Section */ }
+      {bag && bag.length > 0 && (
+        <View style={styles.checkoutSection}>
+          <View style={styles.totalRow}>
+            <Text style={styles.totalText}>Total</Text>
+            <Text style={styles.totalAmount}>₹{total}</Text>
+          </View>
+          <TouchableOpacity 
+            style={styles.payButton}
+            onPress={handlePayNow}
+          >
+            <Text style={styles.payButtonText}>PAY NOW</Text>
+          </TouchableOpacity>
         </View>
-        <TouchableOpacity
-          style={styles.checkoutButton}
-          onPress={() => router.push("/checkout")}
-        >
-          <Text style={styles.checkoutButtonText}>PLACE ORDER</Text>
-        </TouchableOpacity>
-      </View>
+      )}
     </View>
   );
 }
@@ -182,6 +313,29 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: 15,
   },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: "bold",
+    color: "#3e3e3e",
+    marginBottom: 15,
+  },
+  emptySection: {
+    padding: 20,
+    alignItems: "center",
+  },
+  emptyText: {
+    fontSize: 16,
+    color: "#666",
+  },
+  savedSection: {
+    marginTop: 20,
+  },
+  savedHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 15,
+  },
   emptyState: {
     flex: 1,
     justifyContent: "center",
@@ -205,99 +359,37 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "bold",
   },
-  bagItem: {
-    flexDirection: "row",
-    backgroundColor: "#fff",
-    borderRadius: 10,
-    marginBottom: 15,
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.84,
-    elevation: 5,
-    overflow: "hidden",
-  },
-  itemImage: {
-    width: 100,
-    height: 120,
-  },
-  itemInfo: {
-    flex: 1,
-    padding: 15,
-  },
-  brandName: {
-    fontSize: 14,
-    color: "#666",
-    marginBottom: 5,
-  },
-  itemName: {
-    fontSize: 16,
-    color: "#3e3e3e",
-    marginBottom: 5,
-  },
-  itemSize: {
-    fontSize: 14,
-    color: "#666",
-    marginBottom: 5,
-  },
-  itemPrice: {
-    fontSize: 16,
-    fontWeight: "bold",
-    color: "#3e3e3e",
-    marginBottom: 10,
-  },
-  quantityContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  quantityButton: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: "#f5f5f5",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  quantity: {
-    marginHorizontal: 15,
-    fontSize: 16,
-  },
-  removeButton: {
-    marginLeft: "auto",
-  },
-  footer: {
-    padding: 15,
-    backgroundColor: "#fff",
+  checkoutSection: {
+    padding: 20,
     borderTopWidth: 1,
     borderTopColor: "#f0f0f0",
+    backgroundColor: "#fff",
   },
-  totalContainer: {
+  totalRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 15,
+    marginBottom: 20,
   },
-  totalLabel: {
-    fontSize: 16,
-    color: "#3e3e3e",
-  },
-  totalAmount: {
+  totalText: {
     fontSize: 18,
     fontWeight: "bold",
     color: "#3e3e3e",
   },
-  checkoutButton: {
+  totalAmount: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#ff3f6c",
+  },
+  payButton: {
     backgroundColor: "#ff3f6c",
     padding: 15,
     borderRadius: 10,
     alignItems: "center",
   },
-  checkoutButtonText: {
+  payButtonText: {
     color: "#fff",
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: "bold",
   },
 });

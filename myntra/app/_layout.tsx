@@ -1,6 +1,4 @@
 import {
-  DarkTheme,
-  DefaultTheme,
   ThemeProvider,
 } from "@react-navigation/native";
 import { useFonts } from "expo-font";
@@ -11,11 +9,14 @@ import { useEffect } from "react";
 import "react-native-reanimated";
 
 import { useColorScheme } from "@/hooks/useColorScheme";
-import React from "react";
+import * as React from "react";
 import { AuthProvider } from "@/context/AuthContext";
+import { ThemeProvider as CustomThemeProvider } from "@/context/ThemeContext";
+import { initializeNotifications } from "@/services/notificationService";
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
+
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const [loaded] = useFonts({
@@ -25,6 +26,8 @@ export default function RootLayout() {
   useEffect(() => {
     if (loaded) {
       SplashScreen.hideAsync();
+      // Initialize notifications
+      initializeNotifications();
     }
   }, [loaded]);
 
@@ -33,7 +36,7 @@ export default function RootLayout() {
   }
 
   return (
-    <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+    <CustomThemeProvider>
       <AuthProvider>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
@@ -42,6 +45,6 @@ export default function RootLayout() {
         </Stack>
         <StatusBar style="auto" />
       </AuthProvider>
-    </ThemeProvider>
+    </CustomThemeProvider>
   );
 }

@@ -15,13 +15,16 @@ import {
   Settings,
   LogOut,
   ChevronRight,
+  Edit3,
 } from "lucide-react-native";
-import React from "react";
+import * as React from "react";
 import { useAuth } from "@/context/AuthContext";
 
 const menuItems = [
+  { icon: Edit3, label: "Edit Profile", route: "/edit-profile" },
   { icon: Package, label: "Orders", route: "/orders" },
   { icon: Heart, label: "Wishlist", route: "/wishlist" },
+  { icon: CreditCard, label: "My Transactions", route: "/transactions" },
   { icon: CreditCard, label: "Payment Methods", route: "/payments" },
   { icon: MapPin, label: "Addresses", route: "/addresses" },
   { icon: Settings, label: "Settings", route: "/settings" },

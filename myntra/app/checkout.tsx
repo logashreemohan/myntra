@@ -13,6 +13,9 @@ import {
   TouchableOpacity,
 } from "react-native";
 
+// Get API URL from environment variables or use default
+const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://localhost:5000";
+
 export default function Checkout() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
@@ -23,7 +26,7 @@ export default function Checkout() {
       return;
     }
     try {
-      await axios.post(`https://myntra-clone-xj36.onrender.com/order/create/${user._id}`, {
+      await axios.post(`${API_URL}/order/create/${user._id}`, {
         shippingAddress: "123 Main Street, Apt 4B, New York, NY, 10001",
         paymentMethod: "Card",
       });

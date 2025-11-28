@@ -7,19 +7,22 @@ import {
   StyleSheet,
   Image,
   ActivityIndicator,
+  Alert,
+  ScrollView,
 } from "react-native";
 import { useRouter } from "expo-router";
-import React from "react";
+import * as React from "react";
 import { Eye, EyeOff } from "lucide-react-native";
 import { useAuth } from "@/context/AuthContext";
 
 export default function Login() {
-  const { login } = useAuth();
+  const { login, dummyLogin } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [isloading, setisloading] = useState(false);
+  
   const handleLogin = async () => {
     try {
       setisloading(true);
@@ -27,13 +30,59 @@ export default function Login() {
       router.replace("/(tabs)");
     } catch (error) {
       console.error(error);
+      Alert.alert("Login Failed", "Invalid email or password. Please try again.");
     } finally {
       setisloading(false);
     }
   };
+  
+  const handleDummyLogin = async () => {
+    try {
+      setisloading(true);
+      await dummyLogin();
+      router.replace("/(tabs)");
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setisloading(false);
+    }
+  };
+  
+  // Social login handlers
+  const handleGoogleLogin = () => {
+    Alert.alert("Google Login", "Google login would be implemented here");
+  };
+  
+  const handleFacebookLogin = () => {
+    Alert.alert("Facebook Login", "Facebook login would be implemented here");
+  };
+  
+  // Password reset handler
+  const handlePasswordReset = () => {
+    Alert.alert(
+      "Password Reset", 
+      "Enter your email address and we'll send you a link to reset your password.",
+      [
+        {
+          text: "Cancel",
+          style: "cancel"
+        },
+        {
+          text: "Send Email",
+          onPress: () => {
+            if (email) {
+              Alert.alert("Email Sent", `Password reset link sent to ${email}`);
+            } else {
+              Alert.alert("Error", "Please enter your email address first");
+            }
+          }
+        }
+      ]
+    );
+  };
 
   return (
-    <View style={styles.container}>
+    <ScrollView contentContainerStyle={styles.container}>
       <Image
         source={{
           uri: "https://images.unsplash.com/photo-1483985988355-763728e1935b?q=80&w=2070&auto=format&fit=crop",
@@ -43,6 +92,24 @@ export default function Login() {
       <View style={styles.formContainer}>
         <Text style={styles.title}>Welcome to Myntra</Text>
         <Text style={styles.subtitle}>Login to continue shopping</Text>
+        
+        {/* Social Login Buttons */}
+        <View style={styles.socialLoginContainer}>
+          <TouchableOpacity style={[styles.socialButton, styles.googleButton]} onPress={handleGoogleLogin}>
+            <Text style={styles.socialButtonText}>Google</Text>
+          </TouchableOpacity>
+          
+          <TouchableOpacity style={[styles.socialButton, styles.facebookButton]} onPress={handleFacebookLogin}>
+            <Text style={styles.socialButtonText}>Facebook</Text>
+          </TouchableOpacity>
+        </View>
+        
+        <View style={styles.dividerContainer}>
+          <View style={styles.divider} />
+          <Text style={styles.dividerText}>or</Text>
+          <View style={styles.divider} />
+        </View>
+        
         <TextInput
           style={styles.input}
           placeholder="Email"
@@ -70,6 +137,11 @@ export default function Login() {
             )}
           </TouchableOpacity>
         </View>
+        
+        <TouchableOpacity style={styles.forgotPassword} onPress={handlePasswordReset}>
+          <Text style={styles.forgotPasswordText}>Forgot Password?</Text>
+        </TouchableOpacity>
+        
         <TouchableOpacity
           style={styles.button}
           onPress={handleLogin}
@@ -81,6 +153,18 @@ export default function Login() {
             <Text style={styles.buttonText}>LOGIN</Text>
           )}
         </TouchableOpacity>
+        
+        <TouchableOpacity
+          style={[styles.button, styles.dummyButton]}
+          onPress={handleDummyLogin}
+          disabled={isloading}
+        >
+          {isloading ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={styles.buttonText}>DUMMY LOGIN</Text>
+          )}
+        </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.signupLink}
@@ -89,40 +173,79 @@ export default function Login() {
           <Text style={styles.signupText}>Don't have an account? Sign Up</Text>
         </TouchableOpacity>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     backgroundColor: "#fff",
   },
   backgroundImage: {
     width: "100%",
-    height: "50%",
-    position: "absolute",
-    top: 0,
+    height: 200,
+    position: "relative",
   },
   formContainer: {
     flex: 1,
-    justifyContent: "center",
     padding: 20,
     backgroundColor: "rgba(255, 255, 255, 0.9)",
-    marginTop: "60%",
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
+    marginTop: -30,
   },
   title: {
     fontSize: 28,
     fontWeight: "bold",
     marginBottom: 10,
     color: "#3e3e3e",
+    textAlign: "center",
   },
   subtitle: {
     fontSize: 16,
     color: "#666",
     marginBottom: 30,
+    textAlign: "center",
+  },
+  socialLoginContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 20,
+  },
+  socialButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 12,
+    borderRadius: 10,
+    flex: 0.48,
+  },
+  googleButton: {
+    backgroundColor: "#DB4437",
+  },
+  facebookButton: {
+    backgroundColor: "#4267B2",
+  },
+  socialButtonText: {
+    color: "#fff",
+    fontSize: 14,
+    fontWeight: "bold",
+  },
+  dividerContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 20,
+  },
+  divider: {
+    flex: 1,
+    height: 1,
+    backgroundColor: "#e0e0e0",
+  },
+  dividerText: {
+    marginHorizontal: 10,
+    color: "#666",
+    fontSize: 14,
   },
   input: {
     backgroundColor: "#f5f5f5",
@@ -136,7 +259,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     backgroundColor: "#f5f5f5",
     borderRadius: 10,
-    marginBottom: 15,
+    marginBottom: 10,
   },
   passwordInput: {
     flex: 1,
@@ -146,12 +269,23 @@ const styles = StyleSheet.create({
   eyeIcon: {
     padding: 15,
   },
+  forgotPassword: {
+    alignSelf: "flex-end",
+    marginBottom: 20,
+  },
+  forgotPasswordText: {
+    color: "#ff3f6c",
+    fontSize: 14,
+  },
   button: {
     backgroundColor: "#ff3f6c",
     padding: 15,
     borderRadius: 10,
     alignItems: "center",
     marginTop: 10,
+  },
+  dummyButton: {
+    backgroundColor: "#666",
   },
   buttonText: {
     color: "#fff",
@@ -161,6 +295,7 @@ const styles = StyleSheet.create({
   signupLink: {
     marginTop: 20,
     alignItems: "center",
+    marginBottom: 30,
   },
   signupText: {
     color: "#ff3f6c",
