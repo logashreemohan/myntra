@@ -16,7 +16,9 @@ import { useAppTheme } from "@/hooks/useAppTheme";
 import ProductImageGallery from "@/components/ProductImageGallery";
 import SizeColorSelector from "@/components/SizeColorSelector";
 import ProductRecommendations from "@/components/ProductRecommendations";
-import { ShoppingBag } from "lucide-react-native";
+import ProductReviews from "@/components/ProductReviews"; // Import the new reviews component
+import * as SecureStore from "expo-secure-store"; // Add SecureStore import
+import { ShoppingBag, Shuffle, Heart } from "lucide-react-native"; // Add Shuffle icon
 
 // Get API URL from environment variables or use default
 const API_URL = process.env.EXPO_PUBLIC_API_URL || "http://localhost:5000";
@@ -224,6 +226,67 @@ export default function ProductDetails() {
     }
   };
 
+  const handleRatingUpdate = (averageRating: number, totalReviews: number) => {
+    // Update the product rating in the state
+    setproduct((prevProduct: any) => ({
+      ...prevProduct,
+      averageRating,
+      totalReviews
+    }));
+  };
+
+  // Add product to comparison
+  const handleAddToCompare = async () => {
+    try {
+      // Get existing comparison products
+      const existingProductsString = await SecureStore.getItemAsync("comparisonProducts");
+      let existingProducts: string[] = [];
+      
+      if (existingProductsString) {
+        existingProducts = JSON.parse(existingProductsString);
+      }
+      
+      // Check if product is already in comparison
+      if (existingProducts.includes(id as string)) {
+        alert("Product is already in comparison");
+        return;
+      }
+      
+      // Add product to comparison (max 4 products)
+      if (existingProducts.length >= 4) {
+        alert("You can compare up to 4 products at a time");
+        return;
+      }
+      
+      // Add new product
+      const updatedProducts = [...existingProducts, id];
+      await SecureStore.setItemAsync("comparisonProducts", JSON.stringify(updatedProducts));
+      
+      alert("Product added to comparison");
+    } catch (error) {
+      console.error("Error adding product to comparison:", error);
+      alert("Failed to add product to comparison");
+    }
+  };
+
+  // Navigate to comparison screen
+  const handleViewComparison = async () => {
+    try {
+      const existingProductsString = await SecureStore.getItemAsync("comparisonProducts");
+      if (existingProductsString) {
+        const existingProducts = JSON.parse(existingProductsString);
+        if (existingProducts.length > 0) {
+          router.push("/(tabs)/compare" as any); // Cast to any to bypass type checking
+          return;
+        }
+      }
+      alert("No products to compare. Add products first.");
+    } catch (error) {
+      console.error("Error viewing comparison:", error);
+      alert("Failed to view comparison");
+    }
+  };
+
   if (isLoading) {
     return (
       <View style={[styles.loaderContainer, { backgroundColor: theme.background }]}>
@@ -264,6 +327,25 @@ export default function ProductDetails() {
             onSizeSelect={setSelectedSize}
             onColorSelect={setSelectedColor}
           />
+          
+          {/* Compare and Wishlist buttons */}
+          <View style={styles.actionButtons}>
+            <TouchableOpacity
+              style={[styles.compareButton, { backgroundColor: theme.card, borderColor: theme.border }]}
+              onPress={handleAddToCompare}
+            >
+              <Shuffle size={20} color={theme.text} />
+              <Text style={[styles.compareButtonText, { color: theme.text }]}>Compare</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity
+              style={[styles.wishlistButton, { backgroundColor: theme.card, borderColor: theme.border }]}
+              onPress={handleAddwishlist}
+            >
+              <Heart size={20} color={iswishlist ? "#ff3f6c" : theme.text} fill={iswishlist ? "#ff3f6c" : "none"} />
+              <Text style={[styles.wishlistButtonText, { color: theme.text }]}>Wishlist</Text>
+            </TouchableOpacity>
+          </View>
         </View>
         
         {/* Product Details */}
@@ -284,15 +366,12 @@ export default function ProductDetails() {
         </View>
         
         {/* Ratings and Reviews */}
-        <View style={[styles.section, { backgroundColor: theme.card }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Ratings & Reviews</Text>
-          <View style={styles.ratingRow}>
-            <Text style={[styles.rating, { color: theme.text }]}>{product.rating || 4.5}</Text>
-            <Text style={[styles.reviewsCount, { color: theme.secondaryText }]}>
-              ({product.reviews || 120} reviews)
-            </Text>
-          </View>
-        </View>
+        <ProductReviews
+          productId={product._id}
+          initialAverageRating={product.averageRating || 0}
+          initialTotalReviews={product.totalReviews || 0}
+          onRatingUpdate={handleRatingUpdate}
+        />
         
         {/* "You May Also Like" Recommendations */}
         {youMayAlsoLikeProducts.length > 0 && (
@@ -318,6 +397,12 @@ export default function ProductDetails() {
       </ScrollView>
 
       <View style={[styles.footer, { backgroundColor: theme.card, borderTopColor: theme.border }]}>
+        <TouchableOpacity
+          style={[styles.viewComparisonButton, { backgroundColor: theme.border }]}
+          onPress={handleViewComparison}
+        >
+          <Text style={[styles.viewComparisonText, { color: theme.text }]}>View Comparison</Text>
+        </TouchableOpacity>
         <TouchableOpacity
           style={[styles.addToBagButton, { backgroundColor: theme.primary }]}
           onPress={handleAddToBag}
@@ -389,6 +474,47 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     marginBottom: 20,
   },
+  actionButtons: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 20,
+  },
+  compareButton: {
+    flex: 1,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#f0f0f0",
+    marginRight: 10,
+    backgroundColor: "#fff",
+  },
+  compareButtonText: {
+    color: "#3e3e3e",
+    fontSize: 16,
+    fontWeight: "bold",
+    marginLeft: 10,
+  },
+  wishlistButton: {
+    flex: 1,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#f0f0f0",
+    marginLeft: 10,
+    backgroundColor: "#fff",
+  },
+  wishlistButtonText: {
+    color: "#3e3e3e",
+    fontSize: 16,
+    fontWeight: "bold",
+    marginLeft: 10,
+  },
   section: {
     padding: 20,
     backgroundColor: "#ffffff",
@@ -426,8 +552,21 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: "#f0f0f0",
   },
-  addToBagButton: {
+  viewComparisonButton: {
+    padding: 15,
+    borderRadius: 8,
+    backgroundColor: "#f0f0f0",
+    marginRight: 10,
     flex: 1,
+    alignItems: "center",
+  },
+  viewComparisonText: {
+    color: "#3e3e3e",
+    fontSize: 16,
+    fontWeight: "bold",
+  },
+  addToBagButton: {
+    flex: 2,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",

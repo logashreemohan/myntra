@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import React from 'react';
-import { Chrome, Heart, Search, ShoppingBag, User } from 'lucide-react-native';
+import { Chrome, Heart, Search, ShoppingBag, User, Shuffle } from 'lucide-react-native'; // Add Shuffle icon
 export default function TabLayout() {
   return (
     <Tabs
@@ -44,7 +44,13 @@ export default function TabLayout() {
           tabBarIcon: ({ color ,size}) => <User size={size} color={color}/>,
         }}
       />
-     
+      <Tabs.Screen
+        name="compare"
+        options={{
+          title: 'Compare',
+          tabBarIcon: ({ color ,size}) => <Shuffle size={size} color={color}/>, // Add Compare tab
+        }}
+      />
     </Tabs>
   );
 }

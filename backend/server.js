@@ -9,6 +9,8 @@ const Wishlistroutes = require("./routes/Wishlistroutes");
 const OrderRoutes = require("./routes/OrderRoutes");
 const TransactionRoutes = require("./routes/TransactionRoutes");
 const BrowsingHistoryRoutes = require("./routes/BrowsingHistoryRoutes");
+// Add the new review routes
+const ReviewRoutes = require("./routes/ReviewRoutes");
 const cors = require('cors');
 dotenv.config();
 const app = express();
@@ -28,6 +30,8 @@ app.use("/wishlist", Wishlistroutes);
 app.use("/order", OrderRoutes);
 app.use("/transaction", TransactionRoutes);
 app.use("/browsing-history", BrowsingHistoryRoutes);
+// Register the new review routes
+app.use("/review", ReviewRoutes);
 const MONGO_URI = process.env.MONGO_URI || "mongodb://localhost:27017/myntra";
 const PORT = process.env.PORT || 5000;
 
